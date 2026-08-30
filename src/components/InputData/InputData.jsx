@@ -1,7 +1,54 @@
 import { toPng } from "html-to-image";
-
+import { useEffect, useRef } from "react";
+import { getNextReceiptNumber } from "../../utils/receiptService";
 const InputData = ({ receiptData, setReceiptData }) => {
+  // Fetch sequential receipt number on component load
+  const isFetched = useRef(false);
+  useEffect(() => {
+    if (isFetched.current) return; // Prevent double execution in React StrictMode
+    isFetched.current = true;
+
+    const fetchReceiptNo = async () => {
+      const existingReceiptNo = sessionStorage.getItem("currentReceiptNo");
+
+      if (existingReceiptNo) {
+        setReceiptData((prev) => ({
+          ...prev,
+          receiptNo: existingReceiptNo,
+          paymentMode: prev.paymentMode || "UPI",
+        }));
+        return;
+      }
+
+      try {
+        const nextId = await getNextReceiptNumber();
+        sessionStorage.setItem("currentReceiptNo", nextId);
+        setReceiptData((prev) => ({
+          ...prev,
+          receiptNo: nextId,
+          paymentMode: "UPI",
+        }));
+      } catch (error) {
+        console.error("Error loading receipt number:", error);
+      }
+    };
+
+    fetchReceiptNo();
+  }, [setReceiptData]);
+
   const handleDownload = async () => {
+    // Basic validation for required fields
+    if (
+      !receiptData.name ||
+      !receiptData.amount ||
+      !receiptData.paymentMode ||
+      !receiptData.date
+    ) {
+      alert(
+        "Please fill in all required fields (Name, Amount, Date, Payment Mode) before downloading!",
+      );
+      return;
+    }
     const receiptElement = document.getElementById("full-receipt");
     if (!receiptElement) return;
 
@@ -12,9 +59,26 @@ const InputData = ({ receiptData, setReceiptData }) => {
       });
       const link = document.createElement("a");
       link.href = dataUrl;
-      link.download =
-        `${receiptData.name}AasraDonation_receipt.png` || "receipt.png";
+      link.download = `${receiptData.name || "Donor"}_AasraDonation_receipt.png`;
       link.click();
+
+      // Clear session and reset ref so the next receipt fetches the absolute next number
+      sessionStorage.removeItem("currentReceiptNo");
+      isFetched.current = false;
+
+      // Fetch the next number immediately for the next entry
+      const nextId = await getNextReceiptNumber();
+      sessionStorage.setItem("currentReceiptNo", nextId);
+      // Reset form fields but keep the new receipt number and default payment mode to UPI
+      setReceiptData({
+        receiptNo: nextId,
+        date: new Date().toISOString().split("T")[0],
+        name: "",
+        amount: "",
+        paymentMode: "UPI",
+        mobile: "",
+        emailId: "",
+      });
     } catch (error) {
       console.error("Error capturing screenshot:", error);
     }
@@ -29,21 +93,6 @@ const InputData = ({ receiptData, setReceiptData }) => {
 
   return (
     <div>
-      <div className="my-2 flex">
-        <label className="mx-4" htmlFor="receiptNo">
-          Receipt No.
-        </label>
-        <input
-          id="receiptNo"
-          className="border p-2"
-          name="receiptNo"
-          value={receiptData.receiptNo}
-          placeholder="Receipt No"
-          type="text"
-          onChange={handleChange}
-        />
-      </div>
-
       <div className="my-2">
         <label className="mx-4" htmlFor="date">
           Date
