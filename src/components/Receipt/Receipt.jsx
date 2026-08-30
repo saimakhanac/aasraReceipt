@@ -4,6 +4,11 @@ import logo from "../../assets/logo.png";
 const Receipt = ({ receiptData }) => {
   const { receiptNo, date, name, amount, paymentMode, mobile, emailId } =
     receiptData;
+    const displayFormattedDate = (dateString) => {
+    if (!dateString) return "";
+    const [year, month, day] = dateString.split("-");
+    return `${day}-${month}-${year}`;
+  };
 
   return (
     <div id="full-receipt" className="max-w-4xl mx-auto p-2 md:p-6">
@@ -76,7 +81,7 @@ const Receipt = ({ receiptData }) => {
                 Date:
               </div>
               <div className="col-span-8 md:col-span-3 border-b border-gray-400 pb-1 text-xs md:text-sm">
-                {receiptData.date}
+                {displayFormattedDate(receiptData.date)}
               </div>
             </div>
 

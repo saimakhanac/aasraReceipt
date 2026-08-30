@@ -36,7 +36,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
           name="date"
           value={receiptData.date}
           placeholder="Date"
-          type="text"
+          type="date"
           onChange={handleChange}
         />
       </div>
