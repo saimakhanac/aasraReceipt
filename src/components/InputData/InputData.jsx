@@ -1,6 +1,24 @@
-import React, { useState } from "react";
+import { toPng } from "html-to-image";
 
 const InputData = ({ receiptData, setReceiptData }) => {
+  const handleDownload = async () => {
+    const receiptElement = document.getElementById("full-receipt");
+    if (!receiptElement) return;
+
+    try {
+      const dataUrl = await toPng(receiptElement, {
+        backgroundColor: "#ffffff",
+        cacheBust: true,
+      });
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download =
+        `${receiptData.name}AasraDonation_receipt.png` || "receipt.png";
+      link.click();
+    } catch (error) {
+      console.error("Error capturing screenshot:", error);
+    }
+  };
   const handleChange = (e) => {
     const { name, value } = e.target;
     setReceiptData((prevData) => ({
@@ -11,7 +29,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
 
   return (
     <div>
-      <div className="my-2">
+      <div className="my-2 flex">
         <label className="mx-4" htmlFor="receiptNo">
           Receipt No.
         </label>
@@ -121,6 +139,15 @@ const InputData = ({ receiptData, setReceiptData }) => {
           onChange={handleChange}
         />
       </div>
+
+      {/* button */}
+      <button
+        type="button"
+        className="py-3 px-5 mx-5 my-3 text-white uppercase bg-blue-900 rounded-md"
+        onClick={handleDownload}
+      >
+        Download!
+      </button>
     </div>
   );
 };
