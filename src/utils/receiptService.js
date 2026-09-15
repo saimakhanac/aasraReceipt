@@ -9,22 +9,30 @@ export const getNextReceiptNumber = async () => {
       const counterDoc = await transaction.get(counterRef);
 
       let nextNum = 1001;
+
       if (counterDoc.exists()) {
         const currentNum = counterDoc.data().lastReceiptNumber || 1000;
+
         nextNum = currentNum + 1;
       }
 
       transaction.set(
         counterRef,
-        { lastReceiptNumber: nextNum },
-        { merge: true },
+        {
+          lastReceiptNumber: nextNum,
+        },
+        {
+          merge: true,
+        },
       );
+
       return nextNum;
     });
 
     return `AS-${newReceiptNumber}`;
   } catch (error) {
-    console.error("Failed to generate sequential receipt number: ", error);
+    console.error("Failed to generate sequential receipt number:", error);
+
     throw error;
   }
 };

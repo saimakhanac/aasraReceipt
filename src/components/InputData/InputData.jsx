@@ -1,42 +1,17 @@
 import { toPng } from "html-to-image";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { getNextReceiptNumber } from "../../utils/receiptService";
+
 const InputData = ({ receiptData, setReceiptData }) => {
-  // Fetch sequential receipt number on component load
-  const isFetched = useRef(false);
-  useEffect(() => {
-    if (isFetched.current) return; // Prevent double execution in React StrictMode
-    isFetched.current = true;
-
-    const fetchReceiptNo = async () => {
-      const existingReceiptNo = sessionStorage.getItem("currentReceiptNo");
-
-      if (existingReceiptNo) {
-        setReceiptData((prev) => ({
-          ...prev,
-          receiptNo: existingReceiptNo,
-          paymentMode: prev.paymentMode || "UPI",
-        }));
-        return;
-      }
-
-      try {
-        const nextId = await getNextReceiptNumber();
-        sessionStorage.setItem("currentReceiptNo", nextId);
-        setReceiptData((prev) => ({
-          ...prev,
-          receiptNo: nextId,
-          paymentMode: "UPI",
-        }));
-      } catch (error) {
-        console.error("Error loading receipt number:", error);
-      }
-    };
-
-    fetchReceiptNo();
-  }, [setReceiptData]);
+  // Prevent double-click / multiple download calls
+  const isDownloading = useRef(false);
 
   const handleDownload = async () => {
+    // Prevent multiple clicks while generating the receipt
+    if (isDownloading.current) {
+      return;
+    }
+
     // Basic validation for required fields
     if (
       !receiptData.name ||
@@ -45,33 +20,73 @@ const InputData = ({ receiptData, setReceiptData }) => {
       !receiptData.date
     ) {
       alert(
-        "Please fill in all required fields (Name, Amount, Date, Payment Mode) before downloading!",
+        "Please fill in all required fields (Name, Amount, Date, Payment Mode) before downloading!"
       );
       return;
     }
-    const receiptElement = document.getElementById("full-receipt");
-    if (!receiptElement) return;
+
+    isDownloading.current = true;
 
     try {
+      /*
+       * IMPORTANT:
+       * Generate the receipt number ONLY when the user
+       * actually clicks Download.
+       *
+       * Opening the page, refreshing, or opening another tab
+       * will NOT consume a receipt number.
+       */
+      const receiptNo = await getNextReceiptNumber();
+
+      /*
+       * Update the receipt with the newly generated number.
+       */
+      setReceiptData((prev) => ({
+        ...prev,
+        receiptNo,
+      }));
+
+      /*
+       * Wait for React to render the new receipt number
+       * before taking the screenshot.
+       */
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve);
+        });
+      });
+
+      const receiptElement = document.getElementById("full-receipt");
+
+      if (!receiptElement) {
+        throw new Error("Receipt element not found");
+      }
+
+      /*
+       * Generate the receipt image.
+       */
       const dataUrl = await toPng(receiptElement, {
         backgroundColor: "#ffffff",
         cacheBust: true,
       });
+
+      /*
+       * Download the receipt.
+       */
       const link = document.createElement("a");
+
       link.href = dataUrl;
-      link.download = `${receiptData.name || "Donor"}_AasraDonation_receipt.png`;
+      link.download = `${
+        receiptData.name || "Donor"
+      }_AasraDonation_receipt.png`;
+
       link.click();
 
-      // Clear session and reset ref so the next receipt fetches the absolute next number
-      sessionStorage.removeItem("currentReceiptNo");
-      isFetched.current = false;
-
-      // Fetch the next number immediately for the next entry
-      const nextId = await getNextReceiptNumber();
-      sessionStorage.setItem("currentReceiptNo", nextId);
-      // Reset form fields but keep the new receipt number and default payment mode to UPI
+      /*
+       * Reset the form AFTER successful receipt generation/download.
+       */
       setReceiptData({
-        receiptNo: nextId,
+        receiptNo: "",
         date: new Date().toISOString().split("T")[0],
         name: "",
         amount: "",
@@ -80,11 +95,22 @@ const InputData = ({ receiptData, setReceiptData }) => {
         emailId: "",
       });
     } catch (error) {
-      console.error("Error capturing screenshot:", error);
+      console.error("Error generating receipt:", error);
+
+      alert(
+        "Something went wrong while generating the receipt. Please try again."
+      );
+    } finally {
+      /*
+       * Allow the next receipt/download attempt.
+       */
+      isDownloading.current = false;
     }
   };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
+
     setReceiptData((prevData) => ({
       ...prevData,
       [name]: value,
@@ -97,6 +123,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
         <label className="mx-4" htmlFor="date">
           Date
         </label>
+
         <input
           id="date"
           className="border p-2"
@@ -112,6 +139,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
         <label className="mx-4" htmlFor="name">
           Name
         </label>
+
         <input
           id="name"
           className="border p-2"
@@ -127,6 +155,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
         <label className="mx-4" htmlFor="amount">
           Amount
         </label>
+
         <input
           id="amount"
           className="border p-2"
@@ -143,6 +172,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
         <label className="mx-4" htmlFor="paymentMode">
           Payment Mode
         </label>
+
         <select
           id="paymentMode"
           className="border p-2"
@@ -163,6 +193,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
         <label className="mx-4" htmlFor="mobile">
           Mobile
         </label>
+
         <input
           id="mobile"
           className="border p-2"
@@ -178,6 +209,7 @@ const InputData = ({ receiptData, setReceiptData }) => {
         <label className="mx-4" htmlFor="emailId">
           Email Id
         </label>
+
         <input
           id="emailId"
           className="border p-2"
