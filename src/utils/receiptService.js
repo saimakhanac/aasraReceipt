@@ -29,7 +29,7 @@ export const getNextReceiptNumber = async () => {
       return nextNum;
     });
 
-    return `AS-${newReceiptNumber}`;
+    return `AT-${newReceiptNumber}`;
   } catch (error) {
     console.error("Failed to generate sequential receipt number:", error);
 
